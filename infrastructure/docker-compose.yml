@@ -1,16 +1,14 @@
-version: '3.8'
-
 services:
   db:
     image: postgres:15-alpine
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      POSTGRES_DB: ${POSTGRES_DB:-aegis}
-    ports:
-      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=aegis
+    ports:
+      - "5432:5432"
 
   redis:
     image: redis:7-alpine
@@ -18,9 +16,26 @@ services:
       - "6379:6379"
 
   backend:
-    build: ../backend
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
     volumes:
       - ../backend:/app
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@db:5432/aegis
+      - REDIS_URL=redis://redis:6379/0
+      - SECRET_KEY=your-super-secret-key-change-this-in-production
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+      - redis
+
+  worker:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    command: celery -A app.tasks.celery_app worker --loglevel=info
     environment:
       - DATABASE_URL=postgresql://postgres:postgres@db:5432/aegis
       - REDIS_URL=redis://redis:6379/0
@@ -29,11 +44,12 @@ services:
       - redis
 
   frontend:
-    build: ../frontend
+    build:
+      context: ../frontend
     ports:
       - "5173:5173"
-    volumes:
-      - ../frontend:/app
+    environment:
+      - VITE_API_URL=http://localhost:8000/api/v1
     depends_on:
       - backend
 
