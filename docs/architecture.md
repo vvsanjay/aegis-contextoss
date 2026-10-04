@@ -1,55 +1,52 @@
-# System Architecture
+# Aegis × ContextOS architecture
 
-## Overview
-Aegis × ContextOS is a multi-tier platform designed for privacy-first, AI-powered supply chain intelligence and project context-drift detection. It scales from a proof-of-concept to an enterprise SaaS product, providing insights into project drift and supply chain vulnerabilities without compromising privacy.
+## Current application
 
-## Components
+| Layer | Responsibility | Implementation |
+| --- | --- | --- |
+| React frontend | Project browsing and drift-history presentation | React/TypeScript pages, API clients, Recharts, Zustand, TanStack Query |
+| FastAPI backend | Authentication and domain APIs | Routers for projects, drift, supply nodes, alerts, and consortium records |
+| Persistence | Domain records and migrations | SQLAlchemy models and Alembic; PostgreSQL configured in Compose |
+| Drift service | Text-pair similarity | `all-MiniLM-L6-v2` embeddings, cosine distance, fixed classification thresholds |
+| Celery tasks | Background analysis building blocks | Embedding task returns metadata; scoring task writes a drift event; Redis broker |
 
-### 1. Frontend (React/TypeScript)
-- **Technology**: React 18, TypeScript, Vite, Tailwind CSS.
-- **State Management**: Zustand for global state, TanStack Query for server state management.
-- **UI/UX**: Interactive dashboards for real-time visualization of drift scores, supply chain node graphs, and alerts.
-- **Routing**: React Router DOM for navigation.
-- **API Interaction**: Axios for secure communication with the FastAPI backend, with interceptors for JWT handling.
+## Request and analysis paths
 
-### 2. Backend (FastAPI)
-- **Technology**: FastAPI (Python 3.11), PostgreSQL, Redis, SQLAlchemy 2.0.
-- **API Endpoints**: Provides a RESTful API (v1) for user authentication, project management, drift event tracking, supply chain analysis, alert management, and consortium coordination.
-- **Database**: PostgreSQL for persistent storage, managed with SQLAlchemy ORM and Alembic for migrations.
-- **Caching/Task Queue**: Redis is used as a message broker for Celery and for caching.
-- **Asynchronous Tasks**: Celery workers handle long-running tasks such as document embedding and periodic drift scoring.
-- **Security**: JWT-based authentication and authorization.
+The drift calculation route calls `DriftDetectionService` directly, computes embeddings and a score, and persists an event. A separate Celery task also performs scoring, but the API does not demonstrate queueing that task.
 
-### 3. AI Agents Layer (LangGraph)
-- **Technology**: LangGraph for orchestrating AI agents, sentence-transformers for local embeddings.
-- **Drift Agent**: Detects semantic drift in project documentation by comparing baseline and current text embeddings. Classifies drift levels and generates alerts.
-- **Supply Chain Agent**: Analyzes supply chain nodes, assesses geopolitical and node-type specific risks, builds supply graphs, and identifies vulnerabilities. Generates alerts and mitigation recommendations.
-- **Agent State**: Uses a custom `AgentState` to maintain context and share information between agents during complex analysis workflows.
+The frontend requests project details and drift history. It visualizes stored events; this is not a continuously scheduled monitoring pipeline.
 
-### 4. Crypto Layer (Blind Ledger & ZKP Stubs)
-- **Technology**: Custom Python implementations for cryptographic primitives.
-- **Blind Ledger**: Facilitates privacy-preserving consortium coordination. Uses commitment schemes (SHA-256, Base58) to allow participants to commit to data without revealing it, enabling later verification.
-- **Zero-Knowledge Proof (ZKP) Stubs**: Placeholder implementations demonstrating how ZKP could be used to prove correct computation (e.g., drift scores) without exposing underlying sensitive data.
+The document-embedding task currently reports embedding shape. It does not persist vectors or implement vector search.
 
-### 5. Infrastructure (Docker & Docker Compose)
-- **Containerization**: All services (PostgreSQL, Redis, Backend, Celery Worker, Frontend) are containerized using Docker.
-- **Orchestration**: Docker Compose is used to define and run the multi-container Docker application, simplifying development and deployment.
-- **Web Server**: Nginx serves the static React frontend in production builds.
+## Additional prototype modules
 
-## Data Flow and Interactions
+### Analysis agents
 
-1.  **User Interaction**: Users access the platform via the **Frontend**, interacting with dashboards and forms.
-2.  **API Requests**: Frontend sends authenticated API requests to the **FastAPI Backend**.
-3.  **Backend Processing**: The Backend processes requests, interacts with PostgreSQL for data persistence, and Redis for caching.
-4.  **AI Analysis Trigger**: For complex analyses (e.g., drift detection, supply chain risk), the Backend dispatches tasks to **Celery Workers**.
-5.  **Agent Orchestration**: Celery Workers invoke the **AI Agents Layer**, where LangGraph orchestrates `DriftAgent` and `SupplyChainAgent` to perform specialized analyses.
-6.  **Privacy-Preserving Computations**: The AI Agents utilize local embeddings (sentence-transformers) to process sensitive text data without sending it to external LLMs. The **Crypto Layer** is integrated for commitment schemes and potential future ZKP-based verifications in consortium settings.
-7.  **Results & Alerts**: Analysis results, including drift scores, risk assessments, and generated alerts, are stored back in PostgreSQL and returned to the Frontend.
-8.  **Consortium Coordination**: The Backend interacts with the Crypto Layer to manage blind ledger entries for secure, privacy-preserving coordination among consortium members.
+`agents/src/graphs/orchestrator.py` constructs custom Python state and calls the drift and supply-chain agents sequentially. LangGraph is listed as a dependency but is not used to build the orchestration graph in that module.
 
-## Security Considerations
+These agent files are separate from the backend image, whose build context is `backend/`. Automatic integration into the API or Celery runtime is not established by the current container configuration.
 
-- **Authentication**: JWT-based authentication secures API access.
-- **Data Privacy**: Emphasis on local embeddings and ZKP stubs to minimize exposure of sensitive data.
-- **Secure Communication**: All inter-service communication within Docker Compose is internal, and external access is secured via Nginx and proper API gateway configurations.
-- **Environment Variables**: Sensitive configurations are managed via environment variables, with `.env.example` files provided for development setup.
+### Supply-chain service
+
+`build_node_graph` adds nodes without dependency edges. Geopolitical scoring uses location-name rules. Vulnerability selection filters risk scores against a threshold; it is not critical-path analysis.
+
+### Cryptographic experiments
+
+The blind ledger demonstrates salted hash commitments. Its signature and audit results are placeholders. `ZKProofStub` creates metadata and checks a status flag, rather than verifying a cryptographic proof.
+
+The consortium API stores and retrieves records; it does not establish integration with the experimental ledger. MPC is not implemented.
+
+## Security and privacy boundaries
+
+JWT authentication and local embedding inference are present in the source. Local embeddings can reduce the need to send text to an external LLM, but the current API stores baseline/current text as evidence, and Celery scoring retains snippets.
+
+No privacy guarantee follows from the proof stubs. Project-level ownership enforcement, credential management, network exposure, and production configuration need review and testing.
+
+## Data and runtime configuration
+
+- PostgreSQL and Redis are defined in development Compose.
+- Required backend settings include the PostgreSQL fields, database URL, Redis URL, and secret key.
+- The checked-in Compose environment omits some required fields; see [DEPLOYMENT.md](../DEPLOYMENT.md).
+- Dockerfiles and Nginx configuration are scaffolding that still require a verified build/startup path.
+
+See [README.md](../README.md) for feature status and evaluation priorities.

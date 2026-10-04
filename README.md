@@ -1,149 +1,80 @@
 # Aegis × ContextOS
 
-A privacy-first, AI-powered supply chain intelligence and project context-drift detection platform.
+**Semantic project-drift analysis with a supply-chain intelligence prototype.**
 
-## Overview
+Aegis × ContextOS explores a practical management problem: project documentation can change while stakeholders still assume the original goals hold. The core analysis compares baseline and current text using sentence embeddings, then records a drift score and classification for review.
 
-Aegis × ContextOS is designed to scale from a solo developer proof-of-concept into an enterprise SaaS product. It targets institutional capital allocators, PMOs, and multi-national holding companies, providing them with deep insights into project drift and supply chain vulnerabilities without compromising privacy.
+**Status:** proof of concept. Semantic drift logic and application scaffolding are present. Supply-chain scoring and cryptographic verification include explicit placeholders.
 
-## Key Features
+[Architecture](docs/architecture.md) · [Local setup & deployment status](DEPLOYMENT.md) · [Drift implementation](backend/app/services/drift_detection.py) · [MIT license](LICENSE)
 
-- **Project Context-Drift Detection**: Uses local embeddings to detect semantic drift in project goals and execution.
-- **Privacy-First Intelligence**: Employs Zero-Knowledge Proofs (ZKP) and Multi-Party Computation (MPC) for secure data handling.
-- **AI-Powered Supply Chain Mapping**: Autonomous agents analyze geopolitical and logistics risks.
-- **Interactive Dashboards**: Real-time visualization of drift scores and supply chain node graphs.
+## What the repository demonstrates
 
-## Tech Stack
+- A FastAPI API organized around authentication, projects, drift events, supply nodes, alerts, and consortium entries.
+- React/TypeScript pages for project browsing and drift-history visualization.
+- Local sentence embeddings using `all-MiniLM-L6-v2`, with cosine distance between baseline and current text.
+- SQLAlchemy models and Alembic migrations, with PostgreSQL configured in Docker Compose.
+- Celery task definitions for embedding and drift scoring, with Redis as the broker.
+- Separate Python analysis agents and experimental commitment/proof modules.
 
-- **Backend**: FastAPI (Python 3.11), PostgreSQL, Redis, SQLAlchemy 2.0, Celery.
-- **Frontend**: React 18, TypeScript, Tailwind CSS, Vite, TanStack Query, Zustand, Recharts.
-- **AI Layer**: LangGraph, sentence-transformers.
-- **Crypto Layer**: Custom Blind Ledger implementation, ZKP stubs.
-- **Infrastructure**: Docker, Docker Compose, Nginx.
+## Implementation status
 
-## Project Structure
+| Capability | Current implementation | Boundary |
+| --- | --- | --- |
+| Semantic drift | SentenceTransformer embeddings and cosine-distance scoring | Similarity signals need domain-specific validation; this is not a calibrated probability of project failure |
+| Drift classification | Fixed thresholds: none below 0.15, low below 0.30, medium below 0.50, high otherwise | Thresholds are heuristics |
+| Project UI | Dashboard, login, project details, and drift chart components | Supply-network UI and continuous monitoring are not demonstrated |
+| Supply-chain analysis | Node graph construction, location-based risk rules, and risk-threshold filtering | Graph edges and critical-path analysis are placeholders; no live geopolitical feed |
+| Background processing | Celery embedding and scoring task definitions | The calculation API calls the drift service directly; scheduling and full agent integration remain to be completed |
+| Agent orchestration | Custom Python state and sequential agent calls | LangGraph is listed in agent dependencies; the current orchestrator does not construct a LangGraph graph |
+| Commitment ledger | Hash-based commitment demonstration and verification | Signature and audit logic contain stubs |
+| Zero-knowledge proofs | `ZKProofStub` returns demonstration metadata | No cryptographic proof system or MPC protocol is implemented |
 
-```
-aegis-contextoss/
-├── .github/                  # GitHub Actions workflows
-├── backend/                  # FastAPI backend application
-│   ├── app/                  # FastAPI application source
-│   │   ├── api/              # API routers and dependencies
-│   │   ├── config.py         # Application configuration
-│   │   ├── core/             # Core utilities (e.g., security)
-│   │   ├── database.py       # SQLAlchemy database setup
-│   │   ├── main.py           # Main FastAPI app entrypoint
-│   │   ├── models/           # SQLAlchemy ORM models
-│   │   ├── schemas/          # Pydantic schemas
-│   │   ├── services/         # Business logic services
-│   │   └── tasks/            # Celery tasks
-│   ├── alembic/              # Alembic migration scripts
-│   ├── Dockerfile            # Dockerfile for backend
-│   ├── requirements.txt      # Python dependencies
-│   └── .env.example          # Example environment variables
-├── frontend/                 # React/TypeScript frontend application
-│   ├── public/               # Static assets
-│   ├── src/                  # Frontend source
-│   │   ├── api/              # API client integrations
-│   │   ├── components/       # Reusable React components
-│   │   ├── hooks/            # Custom React hooks
-│   │   ├── pages/            # Page-level React components
-│   │   ├── store/            # Zustand state management
-│   │   ├── types/            # TypeScript type definitions
-│   │   ├── App.tsx           # Main React application
-│   │   ├── index.css         # Tailwind CSS entrypoint
-│   │   └── main.tsx          # React entrypoint
-│   ├── Dockerfile            # Dockerfile for frontend
-│   ├── package.json          # Node.js dependencies
-│   ├── postcss.config.js     # PostCSS configuration
-│   ├── tailwind.config.js    # Tailwind CSS configuration
-│   ├── tsconfig.json         # TypeScript configuration
-│   ├── tsconfig.node.json    # TypeScript configuration for Node.js
-│   ├── vite.config.ts        # Vite configuration
-│   └── .env.example          # Example environment variables
-├── agents/                   # AI agents layer (LangGraph)
-│   ├── src/                  # Agents source
-│   │   ├── agents/           # LangGraph agents
-│   │   ├── graphs/           # LangGraph graph definitions
-│   │   ├── tools/            # Agent tools
-│   │   └── utils/            # Agent utilities
-│   ├── requirements.txt      # Python dependencies
-│   └── .env.example          # Example environment variables
-├── crypto/                   # Crypto layer (Blind Ledger, ZKP stubs)
-│   ├── src/                  # Crypto source
-│   │   ├── ledger/           # Blind ledger implementation
-│   │   ├── zkp/              # Zero-Knowledge Proof stubs
-│   │   └── utils/            # Crypto utilities
-│   └── requirements.txt      # Python dependencies
-├── infrastructure/           # Infrastructure configurations
-│   └── docker-compose.yml    # Docker Compose setup
-├── docs/                     # Project documentation
-│   └── architecture.md       # Architecture overview
-├── LICENSE                   # Project license
-└── README.md                 # This README file
+## Core analysis
+
+1. Encode baseline and current text with the same sentence-transformer model.
+2. Compute `1 - cosine_similarity` between their embeddings.
+3. Assign a category using the configured thresholds.
+4. Persist the drift event and expose its history through the API.
+5. Review the score alongside the actual text before making a management decision.
+
+Cosine distance can range from 0 to 2. A larger value indicates less similar embeddings; it does not establish whether a change is harmful.
+
+## Architecture
+
+| Layer | Technologies | Source |
+| --- | --- | --- |
+| Frontend | React 18, TypeScript, Vite, Tailwind, TanStack Query, Zustand, Recharts | [frontend/](frontend/) |
+| API & persistence | FastAPI, SQLAlchemy, Alembic | [backend/](backend/) |
+| Semantic analysis | sentence-transformers, NumPy | [drift service](backend/app/services/drift_detection.py) |
+| Background tasks | Celery, Redis | [tasks](backend/app/tasks/) |
+| Supply analysis | NetworkX and rule-based prototypes | [supply service](backend/app/services/supply_chain_service.py) |
+| Experimental modules | Analysis agents, hash commitments, proof stubs | [agents/](agents/) · [crypto/](crypto/) |
+| Infrastructure | Docker Compose, PostgreSQL, Redis, Nginx configuration | [infrastructure/](infrastructure/) |
+
+## Get started
+
+```bash
+git clone https://github.com/vvsanjay/aegis-contextoss.git
+cd aegis-contextoss
 ```
 
-## Getting Started
+Use [DEPLOYMENT.md](DEPLOYMENT.md) for the configuration sequence and known startup gaps. The checked-in Compose files are a development starting point, not a verified production deployment.
 
-### Prerequisites
-- Docker & Docker Compose (ensure Docker daemon is running)
-- Git
+The intended local endpoints are frontend `http://localhost:5173` and API documentation `http://localhost:8000/docs`.
 
-### Installation and Setup
+## Evaluation plan
 
-1.  **Clone the repository:**
-    ```bash
-    git clone https://github.com/vvsanjay/aegis-contextoss.git
-    cd aegis-contextoss
-    ```
+To establish useful results, compare human-labeled pairs of project documents, include benign rewording and meaningful scope changes, tune thresholds on a separate validation set, and report held-out precision/recall with false-positive examples. No benchmark results are claimed by this repository.
 
-2.  **Build and run the services using Docker Compose:**
-    ```bash
-    docker compose -f infrastructure/docker-compose.yml up --build -d
-    ```
-    This command will:
-    - Build the `backend` and `frontend` Docker images.
-    - Start PostgreSQL, Redis, FastAPI backend, Celery worker, and React frontend containers.
+## Next engineering priorities
 
-3.  **Access the application:**
-    - **Frontend**: Open your browser and navigate to `http://localhost:5173`
-    - **Backend API**: The FastAPI documentation will be available at `http://localhost:8000/docs`
-
-### Running Migrations (if needed)
-
-If you make changes to the SQLAlchemy models, you'll need to generate and apply new migrations:
-
-1.  **Generate a new migration:**
-    ```bash
-    docker compose -f infrastructure/docker-compose.yml run --rm backend alembic revision --autogenerate -m "Your migration message"
-    ```
-
-2.  **Apply migrations:**
-    ```bash
-    docker compose -f infrastructure/docker-compose.yml run --rm backend alembic upgrade head
-    ```
-
-## Development
-
-### Backend
-- Navigate to the `backend/` directory.
-- Install dependencies: `pip install -r requirements.txt`
-- Run the FastAPI application: `uvicorn app.main:app --reload`
-
-### Frontend
-- Navigate to the `frontend/` directory.
-- Install dependencies: `npm install`
-- Run the React development server: `npm run dev`
-
-### AI Agents
-- Navigate to the `agents/` directory.
-- Install dependencies: `pip install -r requirements.txt`
-- The agents are integrated into the backend services and Celery tasks.
-
-### Crypto Layer
-- Navigate to the `crypto/` directory.
-- Install dependencies: `pip install -r requirements.txt`
-- The crypto functionalities are integrated into the backend services.
+- Complete and verify environment configuration, migrations, and frontend/API interoperability.
+- Add document-pair evaluation data and calibrate classification thresholds.
+- Connect API-triggered analysis to workers and persist embedding outputs.
+- Implement dependency edges and meaningful supply-risk inputs.
+- Replace proof stubs only when a real protocol and verification tests exist.
 
 ## License
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+[MIT](LICENSE). See the existing license file for copyright and terms.
